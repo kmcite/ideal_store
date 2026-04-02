@@ -1,4 +1,3 @@
-import 'package:forui/forui.dart';
 import 'package:ideal_store/features/orders/orders_page.dart';
 import 'package:ideal_store/features/products/products_page.dart';
 import 'package:ideal_store/features/settings/settings_page.dart';
@@ -25,11 +24,11 @@ enum Destinations {
 
   IconData get icon {
     return switch (this) {
-      Destinations.dashboard => FIcons.house,
-      Destinations.orders => FIcons.store,
-      Destinations.customers => FIcons.user,
-      Destinations.settings => FIcons.settings,
-      Destinations.profile => FIcons.userCog,
+      Destinations.dashboard => Icons.house,
+      Destinations.orders => Icons.store,
+      Destinations.customers => Icons.verified_user_sharp,
+      Destinations.settings => Icons.settings,
+      Destinations.profile => Icons.person,
     };
   }
 

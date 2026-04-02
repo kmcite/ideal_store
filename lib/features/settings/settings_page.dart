@@ -1,7 +1,3 @@
-import 'package:forui/forui.dart';
-import 'package:ideal_store/domain/api/authentication_repository.dart';
-import 'package:ideal_store/domain/api/settings_repository.dart';
-import 'package:ideal_store/features/settings/authentication_page.dart';
 import 'package:ideal_store/main.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -12,38 +8,38 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late AuthenticationRepository authenticationRepository = depend();
-  late SettingsRepository settingsRepository = depend();
+  // late AuthenticationRepository authenticationRepository = depend();
+  // late SettingsRepository settingsRepository = depend();
 
-  bool get dark => settingsRepository.dark;
+  // bool get dark => settingsRepository.dark;
 
-  void onDarkChanged(bool value) => settingsRepository.toggleDark();
+  // void onDarkChanged(bool value) => settingsRepository.toggleDark();
   void onUnauthenticated() {
-    authenticationRepository.unauthenticate();
-    navigator.toReplacement(AuthenticationPage());
+    // authenticationRepository.unauthenticate();
+    // navigator.toReplacement(AuthenticationPage());
   }
 
   @override
   Widget build(BuildContext context) {
-    return FScaffold(
-      header: FHeader(
+    return Scaffold(
+      appBar: AppBar(
         title: Text('Settings'),
       ),
-      child: FTileGroup(
+      body: Column(
         children: [
-          FTile(
-            title: Text('Darkness'),
-            suffix: Icon(dark ? Icons.dark_mode : Icons.light_mode),
-            onPress: () => onDarkChanged(dark),
-          ),
-          FTile(
+          // FTile(
+          //   title: Text('Darkness'),
+          //   suffix: Icon(dark ? Icons.dark_mode : Icons.light_mode),
+          //   onPress: () => onDarkChanged(dark),
+          // ),
+          ListTile(
             title: Text('Logout'),
-            suffix: Icon(Icons.logout),
-            onPress: onUnauthenticated,
+            trailing: Icon(Icons.logout),
+            onTap: onUnauthenticated,
           ),
         ],
-        label: Text('Configuration'),
-        description: Text('Configure darkness and logout'),
+        // label: Text('Configuration'),
+        // description: Text('Configure darkness and logout'),
       ),
     );
   }

@@ -1,8 +1,6 @@
-import 'package:forui/forui.dart';
-import 'package:ideal_store/domain/api/products_repository.dart';
-import 'package:ideal_store/domain/models/product.dart';
 import 'package:ideal_store/features/home/destinations.dart';
 import 'package:ideal_store/main.dart';
+import 'package:manager_client/manager_client.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -10,17 +8,12 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late ProductsRepository productsRepository = depend();
-
-  /// GLOBAL STATE
-  Iterable<Product> get products => productsRepository.getAll();
-
   /// LOCAL STATE
   int index = 3;
   Destinations get destination => Destinations.values[index];
 
   void onRandomProductAdded() {
-    productsRepository.put(Product());
+    client.products.create(Product());
   }
 
   void onIndexChanged(int index) {
@@ -31,14 +24,14 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: destination.page,
-      bottomNavigationBar: FBottomNavigationBar(
-        index: index,
-        onChange: onIndexChanged,
-        children: [
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: onIndexChanged,
+        destinations: [
           for (final page in Destinations.values)
-            FBottomNavigationBarItem(
+            NavigationDestination(
               icon: Icon(page.icon),
-              label: Text(page.label),
+              label: page.label,
             ),
         ],
       ),

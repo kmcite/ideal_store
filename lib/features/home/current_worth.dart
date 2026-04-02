@@ -1,6 +1,6 @@
 // import 'package:ideal_store/main.dart';
 
-import 'package:ideal_store/domain/models/product.dart';
+import 'package:manager_client/manager_client.dart';
 
 String currentWorth(Iterable<Product> products) {
   late String worth;

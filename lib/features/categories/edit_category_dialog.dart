@@ -1,5 +1,5 @@
-import 'package:forui/forui.dart';
 import 'package:ideal_store/main.dart';
+import 'package:ideal_store/utils/navigator.dart';
 
 class EditCategoryDialog extends StatefulWidget {
   const EditCategoryDialog({super.key});
@@ -30,7 +30,7 @@ class _EditCategoryDialogState extends State<EditCategoryDialog> {
             navigator.back();
             nameRM.text;
           },
-          child: Icon(FIcons.save),
+          child: Icon(Icons.save),
         ),
       ],
     );

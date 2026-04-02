@@ -1,10 +1,9 @@
-import 'package:forui/forui.dart';
-import 'package:ideal_store/domain/api/authentication_repository.dart';
-import 'package:ideal_store/domain/api/users_repository.dart';
-import 'package:ideal_store/features/users/profile/city_update.dart';
-import 'package:ideal_store/features/users/profile/name_update.dart';
+// import 'package:ideal_store/domain/api/authentication_repository.dart';
+// import 'package:ideal_store/domain/api/users_repository.dart';
+// import 'package:ideal_store/features/users/profile/city_update.dart';
+// import 'package:ideal_store/features/users/profile/name_update.dart';
 import 'package:ideal_store/main.dart';
-import 'package:ideal_store/features/users/authentication.dart';
+// import 'package:ideal_store/features/users/authentication.dart';
 import 'package:ideal_store/utils/extensions.dart';
 
 class UserPage extends StatefulWidget {
@@ -15,64 +14,67 @@ class UserPage extends StatefulWidget {
 }
 
 class _UserPageState extends State<UserPage> {
-  late AuthenticationRepository authenticationRepository = depend();
-  late UsersRepository usersRepository = depend();
-  User? get user {
-    final id = authenticationRepository.currentUser?.id;
-    if (id == null) return null;
-    return usersRepository.get(id);
-  }
+  // late AuthenticationRepository authenticationRepository = depend();
+  // late UsersRepository usersRepository = depend();
+  // User? get user {
+  //   final id = authenticationRepository.currentUser?.id;
+  //   if (id == null) return null;
+  //   return usersRepository.get(id);
+  // }
 
   @override
   Widget build(BuildContext context) {
-    return FScaffold(
-      header: FHeader(
+    return Scaffold(
+      appBar: AppBar(
         title: Text('User Profile'),
       ),
-      child: user == null
-          ? Center(
-              child: 'No user'.text(textScaleFactor: 2).pad(),
-            )
-          : ListView(
-              shrinkWrap: true,
-              children: [
-                'ID'.text().pad(),
-                (user?.id).text().pad(),
-                'NAME'.text().pad(),
-                (user?.name).text(textScaleFactor: 2).pad(),
-                'CITY'.text().pad(),
-                (user?.city).text(textScaleFactor: 2).pad(),
-                'PRODUCTS'.text().pad(),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: user!.products.map(
-                    (e) {
-                      return e.text(textScaleFactor: 2).pad();
-                    },
-                  ).toList(),
+      body:
+          // user == null
+          //     ? Center(
+          //         child: 'No user'.text(textScaleFactor: 2).pad(),
+          //       )
+          //     :
+
+          ListView(
+        shrinkWrap: true,
+        children: [
+          'ID'.text().pad(),
+          // (user?.id).text().pad(),
+          'NAME'.text().pad(),
+          // (user?.name).text(textScaleFactor: 2).pad(),
+          'CITY'.text().pad(),
+          // (user?.city).text(textScaleFactor: 2).pad(),
+          'PRODUCTS'.text().pad(),
+          // Column(
+          //   crossAxisAlignment: CrossAxisAlignment.stretch,
+          //   children: user!.products.map(
+          //     (e) {
+          //       return e.text(textScaleFactor: 2).pad();
+          //     },
+          //   ).toList(),
+          // ),
+          Column(
+            children: [
+              ElevatedButton(
+                child: Text(
+                  'Update Name',
                 ),
-                FItemGroup(
-                  children: [
-                    FItem(
-                      title: Text(
-                        'Update Name',
-                      ),
-                      onPress: () {
-                        navigator.toDialog(NameUpdateDialog());
-                      },
-                    ),
-                    FItem(
-                      title: Text(
-                        'Update City',
-                      ),
-                      onPress: () {
-                        navigator.toDialog(CityUpdateDialog());
-                      },
-                    ),
-                  ],
+                onPressed: () {
+                  // navigator.toDialog(NameUpdateDialog());
+                },
+              ),
+              ElevatedButton(
+                child: Text(
+                  'Update City',
                 ),
-              ],
-            ),
+                onPressed: () {
+                  // navigator.toDialog(CityUpdateDialog());
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

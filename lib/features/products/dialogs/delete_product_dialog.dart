@@ -1,25 +1,22 @@
-import 'package:forui/forui.dart';
-
-import '../../../main.dart';
+import 'package:ideal_store/main.dart';
+import 'package:ideal_store/utils/navigator.dart';
 
 class DeleteProductDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return FDialog(
+    return AlertDialog(
       title: Text("Delete Product"),
-      body: Text("Are you sure you want to delete this product?"),
-      direction: Axis.horizontal,
+      content: Text("Are you sure you want to delete this product?"),
       actions: [
-        FButton(
+        ElevatedButton(
           child: Text("Confirm"),
-          style: FButtonStyle.destructive(),
-          onPress: () {
+          onPressed: () {
             navigator.back(true);
           },
         ),
-        FButton(
+        ElevatedButton(
           child: Text("Cancel"),
-          onPress: () {
+          onPressed: () {
             navigator.back(false);
           },
         ),
