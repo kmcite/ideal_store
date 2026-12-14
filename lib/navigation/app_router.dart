@@ -26,7 +26,12 @@ class StoreRouteParser extends RouteInformationParser<List<StoreRoute>> {
     if (segments.isEmpty) return const [home];
 
     return switch (segments) {
+      ['products', 'new'] => [home, const AddProductRoute()],
       ['products', final id, ...] => [home, ProductDetailRoute(productId: id)],
+      ['customers', 'new'] => [home, const AddCustomerRoute()],
+      ['bulks', 'new'] => [home, const PlaceBulkRoute()],
+      ['bulks', final id, 'edit'] => [home, EditBulkRoute(bulkId: id)],
+      ['bulks', final id, 'receive'] => [home, ReceiveBulkRoute(bulkId: id)],
       ['bulks', final id, ...] => [home, BulkDetailRoute(bulkId: id)],
       ['profile'] => [home, const ProfileRoute()],
       ['settings'] => [home, const SettingsRoute()],
@@ -38,7 +43,12 @@ class StoreRouteParser extends RouteInformationParser<List<StoreRoute>> {
   RouteInformation? restoreRouteInformation(List<StoreRoute> configuration) {
     final top = configuration.isEmpty ? null : configuration.last;
     final path = switch (top) {
+      AddProductRoute() => '/products/new',
       ProductDetailRoute(:final productId) => '/products/$productId',
+      AddCustomerRoute() => '/customers/new',
+      PlaceBulkRoute() => '/bulks/new',
+      EditBulkRoute(:final bulkId) => '/bulks/$bulkId/edit',
+      ReceiveBulkRoute(:final bulkId) => '/bulks/$bulkId/receive',
       BulkDetailRoute(:final bulkId) => '/bulks/$bulkId',
       ProfileRoute() => '/profile',
       SettingsRoute() => '/settings',
@@ -115,5 +125,9 @@ class StoreRouter extends RouterConfig<List<StoreRoute>> {
 /// App router: pass to `MaterialApp.router(routerConfig: storeRouter())` and
 /// use the same value for imperative navigation (`storeRouter().push`, …).
 final storeRouter = computed(
-  () => StoreRouter(home: const HomeRoute(), guards: const []),
+  () => StoreRouter(
+    home: const HomeRoute(),
+    guards: const [],
+    routeInformationParser: StoreRouteParser(),
+  ),
 );

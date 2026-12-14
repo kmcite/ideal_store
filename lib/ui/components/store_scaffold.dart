@@ -1,10 +1,11 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/navigation/app_router.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 import 'desk_background.dart';
 
 /// Full-screen routes with desk gradient behind a transparent app bar.
-class StoreScaffold extends StatelessWidget {
+class StoreScaffold extends SignalConsumer {
   const StoreScaffold({
     required this.title,
     required this.body,

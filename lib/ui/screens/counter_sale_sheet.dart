@@ -5,7 +5,7 @@ import 'package:ideal_store/utils/store_currency.dart';
 import '../../business/counter_sale_controller.dart';
 import '../../business/store_controller.dart';
 import '../../data/models.dart';
-import '../components/add_customer_dialog.dart';
+import '../../navigation/app_router.dart';
 import '../components/empty_state.dart';
 import '../components/frosted_search_field.dart';
 import '../components/store_sheet.dart';
@@ -26,6 +26,8 @@ class CounterSaleSheet extends StatefulWidget {
 
 class _CounterSaleSheetState extends State<CounterSaleSheet> {
   final _sku = TextEditingController();
+  bool _submitting = false;
+
   @override
   void dispose() {
     _sku.dispose();
@@ -52,32 +54,48 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
     CounterSaleController cart,
     SaleType saleType,
   ) async {
-    final err = store.createSale(
-      saleType: saleType,
-      lines: cart.toSaleRequests(),
-      customerId:
-          saleType == SaleType.customer ? cart.customerId.value : null,
-    );
+    if (_submitting) return;
     if (saleType == SaleType.customer && cart.customerId.value == null) {
-      showStoreSnack(context, 'Choose a customer for account sale', isError: true);
+      showStoreSnack(
+        context,
+        'Choose a customer for account sale',
+        isError: true,
+      );
       return;
     }
-    if (err != null) {
-      showStoreSnack(context, err, isError: true);
-      return;
-    }
-    widget.onDismiss();
-    store.selectDeskPage(0);
-    if (context.mounted) {
-      showStoreSnack(context, 'Sale complete — ${storeMoney.format(_cartTotal(store, cart.lines.value))}');
+
+    setState(() => _submitting = true);
+    try {
+      final total = _cartTotal(store, cart.lines.value);
+      final err = await store.createSale(
+        saleType: saleType,
+        lines: cart.toSaleRequests(),
+        customerId: saleType == SaleType.customer
+            ? cart.customerId.value
+            : null,
+      );
+      if (!mounted) return;
+      if (err != null) {
+        showStoreSnack(context, err, isError: true);
+        return;
+      }
+      widget.onDismiss();
+      store.selectDeskPage(0);
+      if (context.mounted) {
+        showStoreSnack(
+          context,
+          'Sale complete — ${storeMoney.format(total)}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
   void _addBySku(StoreController store, CounterSaleController cart) {
     final key = _sku.text.trim();
     if (key.isEmpty) return;
-    final product = store.productBySku(key) ??
-        store.productById(key);
+    final product = store.productBySku(key) ?? store.productById(key);
     if (product == null) {
       showStoreSnack(context, 'No product for “$key”', isError: true);
       return;
@@ -136,7 +154,7 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
     final store = storeController();
     final cart = counterSaleController();
 
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final cartLines = cart.lines.value;
         final saleType = cart.saleType.value;
@@ -239,8 +257,10 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
                               labelText: 'Customer',
                               isDense: true,
                             ),
-                            value: customers
-                                    .any((c) => c.id == cart.customerId.value)
+                            initialValue:
+                                customers.any(
+                                  (c) => c.id == cart.customerId.value,
+                                )
                                 ? cart.customerId.value
                                 : null,
                             items: [
@@ -256,7 +276,7 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
                         IconButton(
                           tooltip: 'New customer',
                           onPressed: () =>
-                              showAddCustomerDialog(context, store),
+                              storeRouter().push(const AddCustomerRoute()),
                           icon: const Icon(Icons.person_add_alt),
                         ),
                       ],
@@ -278,8 +298,7 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
                       ? EmptyState(
                           icon: Icons.point_of_sale,
                           title: 'Ready to sell',
-                          message:
-                              'Enter a SKU above or browse stock to build the cart.',
+                          message: 'Enter a SKU above or browse stock to build the cart.',
                           actionLabel: 'Browse stock',
                           onAction: () => _pickProduct(context, store, cart),
                         )
@@ -369,7 +388,9 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
-                                          storeMoney.format(unit * line.quantity),
+                                          storeMoney.format(
+                                            unit * line.quantity,
+                                          ),
                                           style: Theme.of(context)
                                               .textTheme
                                               .titleSmall
@@ -409,7 +430,7 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: cart.isEmpty
+                        onPressed: cart.isEmpty || _submitting
                             ? null
                             : () => _completeSale(
                                 context,
@@ -417,9 +438,18 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
                                 cart,
                                 saleType,
                               ),
-                        icon: const Icon(Icons.check_circle_outline),
+                        icon: _submitting
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle_outline),
                         label: Text(
-                          saleType == SaleType.cash
+                          _submitting
+                              ? 'Saving sale…'
+                              : saleType == SaleType.cash
                               ? 'Complete cash sale'
                               : 'Charge account',
                         ),
@@ -443,59 +473,62 @@ class _CounterSaleSheetState extends State<CounterSaleSheet> {
     final search = TextEditingController();
     var query = '';
 
-    final id = await showStoreSheet<String>(context, builder: (ctx) {
-      return StatefulBuilder(
-        builder: (ctx, setSt) {
-          final q = query.trim().toLowerCase();
-          final items = store.products.value.where((p) {
-            if (p.stock <= 0) return false;
-            if (q.isEmpty) return true;
-            return p.name.toLowerCase().contains(q) ||
-                p.sku.toLowerCase().contains(q) ||
-                p.brand.toLowerCase().contains(q);
-          }).toList();
+    final id = await showStoreSheet<String>(
+      context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSt) {
+            final q = query.trim().toLowerCase();
+            final items = store.products.value.where((p) {
+              if (p.stock <= 0) return false;
+              if (q.isEmpty) return true;
+              return p.name.toLowerCase().contains(q) ||
+                  p.sku.toLowerCase().contains(q) ||
+                  p.brand.toLowerCase().contains(q);
+            }).toList();
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Add to sale', style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              FrostedSearchField(
-                hint: 'Search stock…',
-                controller: search,
-                onChanged: (v) => setSt(() => query = v),
-              ),
-              const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.45,
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Add to sale', style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                FrostedSearchField(
+                  hint: 'Search stock…',
+                  controller: search,
+                  onChanged: (v) => setSt(() => query = v),
                 ),
-                child: items.isEmpty
-                    ? const Text('No in-stock products match.')
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: items.length,
-                        itemBuilder: (ctx, i) {
-                          final p = items[i];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: GlassPillTile(
-                              leading: ProductGlyph(name: p.name),
-                              title: p.name,
-                              subtitle:
-                                  '${p.sku} · ${storeMoney.format(p.price)} · ${p.stock} left',
-                              onTap: () => Navigator.pop(ctx, p.id),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          );
-        },
-      );
-    });
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(ctx).height * 0.45,
+                  ),
+                  child: items.isEmpty
+                      ? const Text('No in-stock products match.')
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: items.length,
+                          itemBuilder: (ctx, i) {
+                            final p = items[i];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: GlassPillTile(
+                                leading: ProductGlyph(name: p.name),
+                                title: p.name,
+                                subtitle:
+                                    '${p.sku} · ${storeMoney.format(p.price)} · ${p.stock} left',
+                                onTap: () => Navigator.pop(ctx, p.id),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
     search.dispose();
     if (id != null) {
       cart.addOrIncrementLine(id);

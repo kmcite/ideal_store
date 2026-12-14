@@ -1,7 +1,8 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 /// Primary section label inside [GlassPanel]s and forms.
-class SectionHeader extends StatelessWidget {
+class SectionHeader extends SignalConsumer {
   const SectionHeader({
     required this.title,
     super.key,

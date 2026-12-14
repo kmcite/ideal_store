@@ -1,8 +1,10 @@
+import 'package:ideal_store/utils/core.dart';
+
 import 'dart:ui';
 
 import 'package:ideal_store/ui/ideal_ui.dart';
 
-class GlassPanel extends StatelessWidget {
+class GlassPanel extends SignalConsumer {
   const GlassPanel({
     required this.child,
     super.key,
@@ -45,7 +47,7 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
-class GlassPillTile extends StatelessWidget {
+class GlassPillTile extends SignalConsumer {
   const GlassPillTile({
     required this.title,
     required this.subtitle,
@@ -120,7 +122,7 @@ class GlassPillTile extends StatelessWidget {
   }
 }
 
-class PersonGlyph extends StatelessWidget {
+class PersonGlyph extends SignalConsumer {
   const PersonGlyph({
     required this.name,
     super.key,
@@ -146,7 +148,7 @@ class PersonGlyph extends StatelessWidget {
   }
 }
 
-class ProductGlyph extends StatelessWidget {
+class ProductGlyph extends SignalConsumer {
   const ProductGlyph({required this.name, super.key, this.lowStock = false});
 
   final String name;
@@ -168,12 +170,11 @@ class ProductGlyph extends StatelessWidget {
   }
 }
 
-class StatusChip extends StatelessWidget {
-  const StatusChip({required this.label, super.key, this.color});
-
-  final String label;
-  final Color? color;
-
+class const StatusChip({
+  required final String label,
+  super.key,
+  final Color? color,
+}) extends SignalConsumer {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -196,7 +197,7 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-class WorthBadge extends StatelessWidget {
+class WorthBadge extends SignalConsumer {
   const WorthBadge({required this.label, super.key});
 
   final String label;

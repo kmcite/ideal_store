@@ -1,9 +1,10 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 import '../brand/brand.dart';
 
 /// Soft shop-floor gradient behind the main desk.
-class DeskBackground extends StatelessWidget {
+class DeskBackground extends SignalConsumer {
   const DeskBackground({super.key});
 
   @override

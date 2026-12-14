@@ -64,7 +64,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final product = cubit.productById(widget.productId);
         if (product != null && _name.text.isEmpty) {

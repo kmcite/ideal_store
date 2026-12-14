@@ -33,6 +33,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
 
   final _paymentAmount = TextEditingController();
   String? _expandedSaleId;
+  bool _savingPayment = false;
 
   @override
   void dispose() {
@@ -43,10 +44,8 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
   List<_TimelineEntry> _timeline(StoreController cubit) {
     final id = widget.customer.id;
     final entries = <_TimelineEntry>[
-      for (final o in cubit.customerAccountOrders(id))
-        _TimelineEntry.sale(o),
-      for (final p in cubit.customerPayments(id))
-        _TimelineEntry.payment(p),
+      for (final o in cubit.customerAccountOrders(id)) _TimelineEntry.sale(o),
+      for (final p in cubit.customerPayments(id)) _TimelineEntry.payment(p),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return entries;
   }
@@ -54,9 +53,10 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
-        final customer = cubit.customers.value
+        final customer =
+            cubit.customers.value
                 .where((c) => c.id == widget.customer.id)
                 .firstOrNull ??
             widget.customer;
@@ -178,8 +178,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
                                 money: storeMoney,
                                 expanded: _expandedSaleId == order.id,
                                 onTap: () => setState(() {
-                                  _expandedSaleId =
-                                      _expandedSaleId == order.id
+                                  _expandedSaleId = _expandedSaleId == order.id
                                       ? null
                                       : order.id;
                                 }),
@@ -209,20 +208,33 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
-                onPressed: () {
-                  final err = cubit.recordCustomerPayment(
-                    customerId: customer.id,
-                    amount: double.tryParse(_paymentAmount.text) ?? 0,
-                  );
-                  if (err != null) {
-                    showStoreSnack(context, err, isError: true);
-                  } else {
-                    _paymentAmount.clear();
-                    showStoreSnack(context, 'Payment recorded');
-                  }
-                },
-                icon: const Icon(Icons.check),
-                label: const Text('Save payment'),
+                onPressed: _savingPayment
+                    ? null
+                    : () async {
+                        setState(() => _savingPayment = true);
+                        try {
+                          final err = await cubit.recordCustomerPayment(
+                            customerId: customer.id,
+                            amount: double.tryParse(_paymentAmount.text) ?? 0,
+                          );
+                          if (!mounted) return;
+                          if (err != null) {
+                            showStoreSnack(context, err, isError: true);
+                          } else {
+                            _paymentAmount.clear();
+                            showStoreSnack(context, 'Payment recorded');
+                          }
+                        } finally {
+                          if (mounted) setState(() => _savingPayment = false);
+                        }
+                      },
+                icon: _savingPayment
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check),
+                label: Text(_savingPayment ? 'Saving…' : 'Save payment'),
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: scheme.error),
@@ -269,7 +281,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
   }
 }
 
-class _StatTile extends StatelessWidget {
+class _StatTile extends SignalConsumer {
   const _StatTile({
     required this.label,
     required this.value,
@@ -310,7 +322,7 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-class _SaleTile extends StatelessWidget {
+class _SaleTile extends SignalConsumer {
   const _SaleTile({
     required this.order,
     required this.when,
@@ -396,7 +408,7 @@ class _SaleTile extends StatelessWidget {
   }
 }
 
-class _PaymentTile extends StatelessWidget {
+class _PaymentTile extends SignalConsumer {
   const _PaymentTile({
     required this.payment,
     required this.when,

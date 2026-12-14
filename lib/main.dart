@@ -17,15 +17,14 @@ class StoreApplication extends SignalConsumer {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = storeController();
     // Rebuilds MaterialApp when the profile (e.g. theme mode) changes.
-    final themeMode = cubit.storeProfile.value.themeMode;
+    final store = storeController();
     return MaterialApp.router(
       title: 'Ideal Store',
       debugShowCheckedModeBanner: false,
       theme: idealStoreLightTheme(),
       darkTheme: idealStoreDarkTheme(),
-      themeMode: themeMode,
+      themeMode: store.storeProfile().themeMode,
       routerConfig: storeRouter(),
     );
   }

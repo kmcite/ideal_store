@@ -24,18 +24,25 @@ class CollectionRepository {
   Future<List<({String id, Map<String, dynamic> data})>> getAll() async {
     final records = await SharedDatabase.getAll(_name);
     return records
-        .map((r) => (id: r.id, data: Map<String, dynamic>.from(r.data)))
+        .map((r) => (id: r['id'] as String, data: Map<String, dynamic>.from(r)))
         .toList();
   }
 
   Future<String> put({String? id, required Map<String, dynamic> data}) =>
       SharedDatabase.put(_name, data, id: id?.isNotEmpty == true ? id : null);
 
-  Future<void> remove(String id) => SharedDatabase.removeById(_name, id);
+  /// Atomically upserts records within this collection.
+  Future<void> putMany(
+    List<({String id, Map<String, dynamic> data})> records,
+  ) async {
+    if (records.isEmpty) return;
+    await SharedDatabase.putMany(
+      _name,
+      records.map((record) => {...record.data, 'id': record.id}).toList(),
+    );
+  }
+
+  Future<void> remove(String id) => SharedDatabase.remove(_name, id);
 
   Future<void> removeAll() => SharedDatabase.removeAll(_name);
-
-  /// Emits whenever the collection snapshot changes ([SharedDatabase] polling).
-  Stream<void> watchChanges() =>
-      SharedDatabase.watchCollection(_name).map((_) {});
 }

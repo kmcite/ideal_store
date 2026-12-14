@@ -9,13 +9,13 @@ import '../components/store_scaffold.dart';
 import '../components/store_snackbar.dart';
 import '../glass/glass_ui.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends SignalConsumer {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final themeMode = cubit.storeProfile.value.themeMode;
         final followsSystem = cubit.followsSystemTheme;
@@ -131,114 +131,49 @@ class SettingsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SectionHeader(
-                      title: 'Data',
-                      subtitle: 'Tap delete on a row — other apps are untouched',
+                      title: 'Reset & clear data',
+                      subtitle: 'Single-tap actions — other apps are untouched',
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: busy || (nOrders + nPayments == 0)
+                          ? null
+                          : () => _confirmDelete(
+                                context,
+                                title: 'Clear sales & payments?',
+                                body:
+                                    'Removes $nOrders sales and $nPayments payments. '
+                                    'Products and customers stay.',
+                                onConfirm: () async {
+                                  await cubit.clearSelectedData(
+                                    orders: true,
+                                    payments: true,
+                                  );
+                                  counterSaleController().reset();
+                                },
+                                successMessage: 'Sales & payments cleared',
+                              ),
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text('Clear sales & payments'),
                     ),
                     const SizedBox(height: 8),
-                    _ClearDataRow(
-                      busy: busy,
-                      enabled: nProducts > 0,
-                      title: 'Products',
-                      subtitle: nProducts == 0
-                          ? 'Nothing to clear'
-                          : '$nProducts in inventory',
-                      icon: Icons.inventory_2_outlined,
-                      onDelete: () => _confirmDelete(
-                        context,
-                        title: 'Delete all products?',
-                        body:
-                            'Every product is removed from inventory. '
-                            'This cannot be undone.',
-                        onConfirm: () async {
-                          await cubit.clearSelectedData(products: true);
-                          counterSaleController().reset();
-                        },
-                        successMessage: 'Products cleared',
-                      ),
+                    OutlinedButton.icon(
+                      onPressed: busy || profileDefault
+                          ? null
+                          : () => _confirmDelete(
+                                context,
+                                title: 'Reset store profile?',
+                                body:
+                                    'Resets manager name, store name, and city '
+                                    'to defaults. Theme is kept.',
+                                onConfirm: () =>
+                                    cubit.clearSelectedData(resetProfile: true),
+                                successMessage: 'Profile reset',
+                              ),
+                      icon: const Icon(Icons.storefront_outlined),
+                      label: const Text('Reset store profile'),
                     ),
-                    const SizedBox(height: 8),
-                    _ClearDataRow(
-                      busy: busy,
-                      enabled: nCustomers > 0,
-                      title: 'Customers',
-                      subtitle: nCustomers == 0
-                          ? 'Nothing to clear'
-                          : '$nCustomers on file',
-                      icon: Icons.people_outline,
-                      onDelete: () => _confirmDelete(
-                        context,
-                        title: 'Delete all customers?',
-                        body:
-                            'Customer contacts are removed. Orders and '
-                            'payments stay unless you clear sales data.',
-                        onConfirm: () =>
-                            cubit.clearSelectedData(customers: true),
-                        successMessage: 'Customers cleared',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _ClearDataRow(
-                      busy: busy,
-                      enabled: nOrders + nPayments > 0,
-                      title: 'Sales & payments',
-                      subtitle: nOrders + nPayments == 0
-                          ? 'Nothing to clear'
-                          : '$nOrders sales · $nPayments payments',
-                      icon: Icons.receipt_long_outlined,
-                      onDelete: () => _confirmDelete(
-                        context,
-                        title: 'Delete sales history?',
-                        body:
-                            'All orders and payment records are removed. '
-                            'Customer balances will look wrong until you '
-                            'clear those customers too.',
-                        onConfirm: () async {
-                          await cubit.clearSelectedData(
-                            orders: true,
-                            payments: true,
-                          );
-                          counterSaleController().reset();
-                        },
-                        successMessage: 'Sales data cleared',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _ClearDataRow(
-                      busy: busy,
-                      enabled: nBulks > 0,
-                      title: 'Bulks',
-                      subtitle:
-                          nBulks == 0 ? 'Nothing to clear' : '$nBulks shipments',
-                      icon: Icons.layers_outlined,
-                      onDelete: () => _confirmDelete(
-                        context,
-                        title: 'Delete all bulks?',
-                        body: 'Every bulk shipment record is removed.',
-                        onConfirm: () => cubit.clearSelectedData(bulks: true),
-                        successMessage: 'Bulks cleared',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _ClearDataRow(
-                      busy: busy,
-                      enabled: !profileDefault,
-                      title: 'Store profile',
-                      subtitle: profileDefault
-                          ? 'Already at defaults'
-                          : '${profile.storeName} · ${profile.city.displayName}',
-                      icon: Icons.storefront_outlined,
-                      onDelete: () => _confirmDelete(
-                        context,
-                        title: 'Reset store profile?',
-                        body:
-                            'Profile fields go back to defaults. Your '
-                            'theme choice is kept.',
-                        onConfirm: () =>
-                            cubit.clearSelectedData(resetProfile: true),
-                        successMessage: 'Profile reset',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
                         backgroundColor: scheme.errorContainer,
@@ -250,9 +185,10 @@ class SettingsScreen extends StatelessWidget {
                                 context,
                                 title: 'Reset entire store?',
                                 body:
-                                    'Deletes products, customers, sales, '
-                                    'bulks, and payments, and resets your '
-                                    'profile. Theme is kept. Cannot be undone.',
+                                    'Deletes products ($nProducts), customers '
+                                    '($nCustomers), sales ($nOrders), bulks '
+                                    '($nBulks), and payments ($nPayments), and '
+                                    'resets your profile. Theme is kept.',
                                 destructive: true,
                                 onConfirm: () async {
                                   await cubit.clearAllAppData();
@@ -322,87 +258,5 @@ class SettingsScreen extends StatelessWidget {
       if (!context.mounted) return;
       showStoreSnack(context, 'Could not update data: $e', isError: true);
     }
-  }
-}
-
-class _ClearDataRow extends StatelessWidget {
-  const _ClearDataRow({
-    required this.busy,
-    required this.enabled,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onDelete,
-  });
-
-  final bool busy;
-  final bool enabled;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onDelete;
-
-  bool get _interactive => enabled && !busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurface.withValues(alpha: enabled ? 1 : 0.38);
-    final iconColor = enabled ? scheme.primary : muted;
-    final child = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      child: Row(
-        children: [
-          Icon(icon, color: iconColor, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: muted,
-                      ),
-                ),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant.withValues(
-                          alpha: enabled ? 1 : 0.55,
-                        ),
-                      ),
-                ),
-              ],
-            ),
-          ),
-          if (_interactive)
-            IconButton(
-              tooltip: 'Delete $title',
-              onPressed: onDelete,
-              icon: Icon(
-                Icons.delete_outline,
-                color: scheme.onSurfaceVariant,
-              ),
-            )
-          else
-            const SizedBox(width: 48, height: 48),
-        ],
-      ),
-    );
-
-    if (!_interactive) {
-      return child;
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onDelete,
-        borderRadius: BorderRadius.circular(14),
-        child: child,
-      ),
-    );
   }
 }

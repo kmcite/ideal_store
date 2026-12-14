@@ -4,10 +4,12 @@ import 'package:ideal_store/utils/core.dart';
 import 'package:material_ui/material_ui.dart' show Brightness, ThemeMode;
 
 import '../data/collection_repository.dart';
+import '../data/collections.dart';
 import '../utils/store_currency.dart';
 import '../data/models.dart';
 import '../data/preferences_repository.dart';
 import '../ui/shop/shop_desk_page.dart';
+import 'local_watcher.dart';
 
 /// App state controller — every field is a [Signal], so widgets subscribe
 /// to exactly the slice they read.
@@ -19,7 +21,10 @@ class StoreController {
     required this.bulksRepository,
     required this.paymentsRepository,
     required this.preferencesRepository,
-  });
+    LocalWatcher? watcher,
+  }) : _watcher = watcher ?? LocalWatcher() {
+    _bindWatchers();
+  }
 
   // ── Collection state ────────────────────────────────────────────────
 
@@ -67,13 +72,12 @@ class StoreController {
     final all = customers.value;
     if (q.isEmpty) return all;
     final lower = q.toLowerCase();
-    return all
-        .where(
-          (c) =>
-              c.name.toLowerCase().contains(lower) ||
-              c.email.toLowerCase().contains(lower),
-        )
-        .toList();
+    return all.where(
+      (c) {
+        return c.name.toLowerCase().contains(lower) ||
+            c.email.toLowerCase().contains(lower);
+      },
+    ).toList();
   }
 
   String get inventoryWorth {
@@ -93,7 +97,36 @@ class StoreController {
   final CollectionRepository paymentsRepository;
   final PreferencesRepository preferencesRepository;
 
-  final List<StreamSubscription<void>> _subs = [];
+  final LocalWatcher _watcher;
+  final List<WatcherUnsubscribe> _unsubscribes = [];
+  Future<void> _inventoryWriteTail = Future<void>.value();
+  bool _disposed = false;
+
+  LocalWatcher get watcher => _watcher;
+
+  Future<T> _serializeInventoryWrite<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _inventoryWriteTail = _inventoryWriteTail.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  void _bindWatchers() {
+    if (_disposed || _unsubscribes.isNotEmpty) return;
+    _unsubscribes.addAll([
+      _watcher.onCollection(Collection.products, refreshProducts),
+      _watcher.onCollection(Collection.customers, refreshCustomers),
+      _watcher.onCollection(Collection.orders, refreshOrders),
+      _watcher.onCollection(Collection.bulks, refreshBulks),
+      _watcher.onCollection(Collection.payments, refreshPayments),
+      _watcher.onPreference(Preference.storeProfile, refreshStoreProfile),
+    ]);
+  }
 
   Future<void> init() async {
     await Future.wait([
@@ -104,24 +137,18 @@ class StoreController {
       paymentsRepository.ensureCollection(),
     ]);
     await refreshAll();
-
-    _subs.addAll([
-      productsRepository.watchChanges().listen((_) => refreshProducts()),
-      customersRepository.watchChanges().listen((_) => refreshCustomers()),
-      ordersRepository.watchChanges().listen((_) => refreshOrders()),
-      bulksRepository.watchChanges().listen((_) => refreshBulks()),
-      paymentsRepository.watchChanges().listen((_) => refreshPayments()),
-      preferencesRepository
-          .watchStoreProfile()
-          .listen((_) => refreshStoreProfile()),
-    ]);
+    _bindWatchers();
     initialized.value = true;
   }
 
   void dispose() {
-    for (final s in _subs) {
-      unawaited(s.cancel());
+    if (_disposed) return;
+    _disposed = true;
+    for (final cancel in _unsubscribes) {
+      cancel();
     }
+    _unsubscribes.clear();
+    _watcher.dispose();
   }
 
   BulkPurchase? bulkById(String id) {
@@ -313,11 +340,13 @@ class StoreController {
         storeProfile.value = defaults.copyWith(themeMode: theme);
       }
 
-      if (products) await refreshProducts();
-      if (customers) await refreshCustomers();
-      if (orders) await refreshOrders();
-      if (bulks) await refreshBulks();
-      if (payments) await refreshPayments();
+      await _watcher.notifyCollections([
+        if (products) Collection.products,
+        if (customers) Collection.customers,
+        if (orders) Collection.orders,
+        if (bulks) Collection.bulks,
+        if (payments) Collection.payments,
+      ]);
     } finally {
       if (manageLoading) loading.value = false;
     }
@@ -338,17 +367,19 @@ class StoreController {
 
   void setCustomerQuery(String query) => customerQuery.value = query;
 
-  Future<void> saveProduct(Product product) async {
-    loading.value = true;
-    try {
-      await productsRepository.put(
-        id: product.id.isNotEmpty ? product.id : null,
-        data: product.toJson(),
-      );
-    } finally {
-      loading.value = false;
-    }
-  }
+  Future<void> saveProduct(Product product) =>
+      _serializeInventoryWrite(() async {
+        loading.value = true;
+        try {
+          await productsRepository.put(
+            id: product.id.isNotEmpty ? product.id : null,
+            data: product.toJson(),
+          );
+          await _watcher.notifyCollection(Collection.products);
+        } finally {
+          loading.value = false;
+        }
+      });
 
   Future<void> addProductDraft({
     required String name,
@@ -372,14 +403,16 @@ class StoreController {
     );
   }
 
-  Future<void> deleteProduct(Product product) async {
-    loading.value = true;
-    try {
-      await productsRepository.remove(product.id);
-    } finally {
-      loading.value = false;
-    }
-  }
+  Future<void> deleteProduct(Product product) =>
+      _serializeInventoryWrite(() async {
+        loading.value = true;
+        try {
+          await productsRepository.remove(product.id);
+          await _watcher.notifyCollection(Collection.products);
+        } finally {
+          loading.value = false;
+        }
+      });
 
   Future<void> saveCustomer(Customer customer) async {
     loading.value = true;
@@ -388,6 +421,7 @@ class StoreController {
         id: customer.id.isNotEmpty ? customer.id : null,
         data: customer.toJson(),
       );
+      await _watcher.notifyCollection(Collection.customers);
     } finally {
       loading.value = false;
     }
@@ -413,10 +447,7 @@ class StoreController {
       }
       final customer = Customer(name: trimmed, email: email.trim());
       final id = await customersRepository.put(data: customer.toJson());
-      customers.value = [
-        customer.copyWith(id: id),
-        ...customers.value,
-      ];
+      await _watcher.notifyCollection(Collection.customers);
       return (customerId: id, error: null);
     } catch (e) {
       return (customerId: null, error: e.toString());
@@ -427,27 +458,28 @@ class StoreController {
 
   Future<void> deleteCustomer(Customer customer) async {
     await customersRepository.remove(customer.id);
+    await _watcher.notifyCollection(Collection.customers);
   }
 
   Future<void> deleteOrder(StoreOrder order) async {
     await ordersRepository.remove(order.id);
+    await _watcher.notifyCollection(Collection.orders);
   }
 
-  String? recordCustomerPayment({
+  Future<String?> recordCustomerPayment({
     required String customerId,
     required double amount,
     String note = '',
-  }) {
+  }) async {
     if (amount <= 0) return 'Enter an amount greater than zero';
     final customer = _firstOrNull(
       customers.value.where((c) => c.id == customerId),
     );
     if (customer == null) return 'Person not found';
-    unawaited(_recordPayment(customer, amount, note));
-    return null;
+    return _recordPayment(customer, amount, note);
   }
 
-  Future<void> _recordPayment(
+  Future<String?> _recordPayment(
     Customer customer,
     double amount,
     String note,
@@ -462,6 +494,10 @@ class StoreController {
         createdAt: DateTime.now().millisecondsSinceEpoch,
       );
       await paymentsRepository.put(data: payment.toJson());
+      await _watcher.notifyCollection(Collection.payments);
+      return null;
+    } catch (error) {
+      return 'Could not record payment: $error';
     } finally {
       loading.value = false;
     }
@@ -469,6 +505,7 @@ class StoreController {
 
   Future<void> deletePayment(CustomerPayment payment) async {
     await paymentsRepository.remove(payment.id);
+    await _watcher.notifyCollection(Collection.payments);
   }
 
   Future<void> saveBulk(BulkPurchase bulk) async {
@@ -478,6 +515,7 @@ class StoreController {
         id: bulk.id.isNotEmpty ? bulk.id : null,
         data: bulk.toJson(),
       );
+      await _watcher.notifyCollection(Collection.bulks);
     } finally {
       loading.value = false;
     }
@@ -485,6 +523,7 @@ class StoreController {
 
   Future<void> deleteBulk(BulkPurchase bulk) async {
     await bulksRepository.remove(bulk.id);
+    await _watcher.notifyCollection(Collection.bulks);
   }
 
   /// Updates a bulk that is not yet listed to inventory.
@@ -548,17 +587,39 @@ class StoreController {
     return (oldStock * oldCost + addedQty * incoming) / totalStock;
   }
 
-  Future<void> listBulkToInventory(
+  Future<({int listedCount, String? error})> listBulkToInventory(
+    String bulkId,
+    List<BulkLineItem> lines,
+  ) => _serializeInventoryWrite(
+    () => _listBulkToInventory(bulkId, lines),
+  );
+
+  Future<({int listedCount, String? error})> _listBulkToInventory(
     String bulkId,
     List<BulkLineItem> lines,
   ) async {
+    await refreshProducts();
     final existing = bulkById(bulkId);
-    if (existing == null || existing.status != BulkStatus.received) return;
+    if (existing == null || existing.status != BulkStatus.received) {
+      return (listedCount: 0, error: 'Bulk is not ready to list');
+    }
+    final hasListable = lines.any(
+      (l) => (l.actualCount ?? 0) > 0 && (l.listingPrice ?? 0) > 0,
+    );
+    if (!hasListable) {
+      return (
+        listedCount: 0,
+        error: 'Set a listing price (> 0) for at least one received item',
+      );
+    }
     loading.value = true;
     try {
       final perUnit = existing.landedCostPerUnit(lines);
       final updatedLines = <BulkLineItem>[];
-      for (final line in lines) {
+      final productWrites = <({String id, Map<String, dynamic> data})>[];
+      var listedCount = 0;
+      for (var index = 0; index < lines.length; index++) {
+        final line = lines[index];
         final stock = line.actualCount ?? 0;
         final price = line.listingPrice ?? 0;
         if (stock <= 0 || price <= 0) {
@@ -567,13 +628,20 @@ class StoreController {
           );
           continue;
         }
+        final applicationKey = '$bulkId:$index';
+        final stableId = 'bulk_${Uri.encodeComponent(bulkId)}_$index';
         Product? existingProduct = line.productId != null
             ? productById(line.productId!)
             : null;
         existingProduct ??= productBySku(line.sku);
-        final unitCost = _blendedUnitCost(existingProduct, stock, perUnit);
+        existingProduct ??= productById(stableId);
+
         final Product product;
-        if (existingProduct != null) {
+        if (existingProduct != null &&
+            existingProduct.appliedBulkLines.contains(applicationKey)) {
+          product = existingProduct;
+        } else if (existingProduct != null) {
+          final unitCost = _blendedUnitCost(existingProduct, stock, perUnit);
           product = existingProduct.copyWith(
             sku: existingProduct.sku.isEmpty
                 ? line.sku.trim()
@@ -581,46 +649,80 @@ class StoreController {
             stock: existingProduct.stock + stock,
             price: price,
             unitCost: unitCost,
+            appliedBulkLines: [
+              ...existingProduct.appliedBulkLines,
+              applicationKey,
+            ],
           );
         } else {
           product = Product(
+            id: stableId,
             sku: line.sku.trim(),
             name: line.description.trim(),
             model: 'Bulk',
             brand: existing.title,
             price: price,
-            unitCost: unitCost,
+            unitCost: perUnit,
             stock: stock,
+            appliedBulkLines: [applicationKey],
           );
         }
-        final savedId = await productsRepository.put(
-          id: product.id.isNotEmpty ? product.id : null,
-          data: product.toJson(),
-        );
+        productWrites.add((id: product.id, data: product.toJson()));
+        listedCount++;
         updatedLines.add(
-          line.copyWith(productId: savedId, allocatedUnitCost: perUnit),
+          line.copyWith(productId: product.id, allocatedUnitCost: perUnit),
         );
       }
-      await bulksRepository.put(
-        id: existing.id,
-        data: existing
-            .copyWith(
-              status: BulkStatus.listed,
-              lines: updatedLines,
-              listedAt: DateTime.now().millisecondsSinceEpoch,
-            )
-            .toJson(),
-      );
+      if (productWrites.isNotEmpty) {
+        await productsRepository.putMany(productWrites);
+      }
+      try {
+        await bulksRepository.put(
+          id: existing.id,
+          data: existing
+              .copyWith(
+                status: BulkStatus.listed,
+                lines: updatedLines,
+                listedAt: DateTime.now().millisecondsSinceEpoch,
+              )
+              .toJson(),
+        );
+      } catch (error) {
+        if (productWrites.isNotEmpty) {
+          await _watcher.notifyCollection(Collection.products);
+        }
+        return (
+          listedCount: 0,
+          error:
+              'Products were saved, but the bulk record was not finalized. '
+              'Retry listing to safely finish: $error',
+        );
+      }
+      await _watcher.notifyCollections([
+        if (productWrites.isNotEmpty) Collection.products,
+        Collection.bulks,
+      ]);
+      return (listedCount: listedCount, error: null);
+    } catch (error) {
+      return (listedCount: 0, error: 'Could not list bulk: $error');
     } finally {
       loading.value = false;
     }
   }
 
-  String? createSale({
+  Future<String?> createSale({
     required SaleType saleType,
     required List<SaleLineRequest> lines,
     String? customerId,
-  }) {
+  }) => _serializeInventoryWrite(
+    () => _createSale(saleType, lines, customerId),
+  );
+
+  Future<String?> _createSale(
+    SaleType saleType,
+    List<SaleLineRequest> lines,
+    String? customerId,
+  ) async {
     if (lines.isEmpty) return 'Add at least one product';
     final customer = customerId != null
         ? _firstOrNull(customers.value.where((c) => c.id == customerId))
@@ -673,11 +775,10 @@ class StoreController {
       stockUpdates[product.id] = base.copyWith(stock: available - req.quantity);
     }
 
-    unawaited(_persistSale(saleType, customer, orderLines, stockUpdates));
-    return null;
+    return _persistSale(saleType, customer, orderLines, stockUpdates);
   }
 
-  Future<void> _persistSale(
+  Future<String?> _persistSale(
     SaleType saleType,
     Customer? customer,
     List<OrderLine> orderLines,
@@ -697,16 +798,45 @@ class StoreController {
         total: total,
         createdAt: DateTime.now().millisecondsSinceEpoch,
       );
-      await ordersRepository.put(data: order.toJson());
-      for (final product in stockUpdates.values) {
-        await productsRepository.put(id: product.id, data: product.toJson());
+      final originalProducts = products.value
+          .where((product) => stockUpdates.containsKey(product.id))
+          .toList();
+      if (stockUpdates.isNotEmpty) {
+        await productsRepository.putMany([
+          for (final product in stockUpdates.values)
+            (id: product.id, data: product.toJson()),
+        ]);
       }
+      try {
+        await ordersRepository.put(data: order.toJson());
+      } catch (error) {
+        if (originalProducts.isNotEmpty) {
+          try {
+            await productsRepository.putMany([
+              for (final product in originalProducts)
+                (id: product.id, data: product.toJson()),
+            ]);
+          } catch (rollbackError) {
+            await _watcher.notifyCollection(Collection.products);
+            return 'Could not save sale ($error), and inventory rollback failed '
+                '($rollbackError). Verify stock before retrying.';
+          }
+        }
+        return 'Could not save sale: $error';
+      }
+      await _watcher.notifyCollections([
+        Collection.orders,
+        if (stockUpdates.isNotEmpty) Collection.products,
+      ]);
+      return null;
+    } catch (error) {
+      return 'Could not complete sale: $error';
     } finally {
       loading.value = false;
     }
   }
 
-  String? quickCashSale(String productId) => createSale(
+  Future<String?> quickCashSale(String productId) => createSale(
     saleType: SaleType.cash,
     lines: [SaleLineRequest(productId, 1)],
   );

@@ -37,7 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final profile = cubit.storeProfile.value;
         if (_manager.text.isEmpty) {

@@ -1,8 +1,9 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 import '../glass/glass_ui.dart';
 
-class EmptyState extends StatelessWidget {
+class EmptyState extends SignalConsumer {
   const EmptyState({
     required this.icon,
     required this.title,

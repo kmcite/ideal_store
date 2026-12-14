@@ -1,7 +1,8 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 /// Shared top bar for desk tab list screens (search + actions).
-class DeskListToolbar extends StatelessWidget {
+class DeskListToolbar extends SignalConsumer {
   const DeskListToolbar({
     super.key,
     this.search,

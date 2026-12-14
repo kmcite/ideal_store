@@ -1,9 +1,9 @@
+import 'package:ideal_store/navigation/app_router.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/utils/store_currency.dart';
 
 import '../../business/store_controller.dart';
-import '../components/add_customer_dialog.dart';
 import '../components/customer_detail_sheet.dart';
 import '../components/desk_list_toolbar.dart';
 import '../components/empty_state.dart';
@@ -12,59 +12,42 @@ import '../glass/glass_ui.dart';
 import '../share/share_helpers.dart';
 import '../theme/app_theme.dart';
 
-class CustomersScreen extends StatefulWidget {
+class CustomersScreen extends SignalConsumer {
   const CustomersScreen({super.key});
-
-  @override
-  State<CustomersScreen> createState() => _CustomersScreenState();
-}
-
-class _CustomersScreenState extends State<CustomersScreen> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
-      builder: (context) {
-        final items = cubit.filteredCustomers;
+    final items = cubit.filteredCustomers;
 
-        return Column(
-          children: [
-            DeskListToolbar(
-              search: FrostedSearchField(
-                hint: 'Search people…',
-                controller: _search,
-                onChanged: cubit.setCustomerQuery,
-                onClear: () => setState(() {}),
-              ),
-              actions: [
-                FilledButton.tonalIcon(
-                  onPressed: () => showAddCustomerDialog(context, cubit),
-                  icon: const Icon(Icons.person_add_outlined),
-                  label: const Text('Add'),
-                ),
-              ],
+    return Column(
+      children: [
+        DeskListToolbar(
+          search: FrostedSearchField(
+            hint: 'Search people…',
+            onChanged: cubit.setCustomerQuery,
+          ),
+          actions: [
+            FilledButton.tonalIcon(
+              onPressed: () => storeRouter().push(const AddCustomerRoute()),
+              icon: const Icon(Icons.person_add_outlined),
+              label: const Text('Add'),
             ),
-            Expanded(
-              child: items.isEmpty
-                  ? EmptyState(
-                      icon: Icons.people_outline,
-                      title: 'No people',
-                      message: cubit.customerQuery.value.isEmpty
-                          ? 'Register clients for account sales.'
-                          : 'No match for “${cubit.customerQuery.value}”.',
-                      actionLabel: cubit.customerQuery.value.isEmpty
-                          ? 'Add person'
-                          : null,
+          ],
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? EmptyState(
+                  icon: Icons.people_outline,
+                  title: 'No people',
+                  message: cubit.customerQuery.value.isEmpty
+                      ? 'Register clients for account sales.'
+                      : 'No match for “${cubit.customerQuery.value}”.',
+                  actionLabel: cubit.customerQuery.value.isEmpty
+                      ? 'Add person'
+                      : null,
                       onAction: cubit.customerQuery.value.isEmpty
-                          ? () => showAddCustomerDialog(context, cubit)
+                          ? () => storeRouter().push(const AddCustomerRoute())
                           : null,
                     )
                   : ListView.builder(
@@ -110,8 +93,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
             ),
           ],
         );
-      },
-    );
   }
 
 }

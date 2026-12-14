@@ -7,7 +7,7 @@ import 'models.dart';
 
 final preferencesRepository = PreferencesRepository();
 
-/// Typed reads/writes for [SharedDatabase] preferences (poll-based watch).
+/// Typed reads/writes for [SharedDatabase] preferences.
 class PreferencesRepository {
   static const _legacyCollection = 'store_profile';
   static const _legacyRecordId = 'local';
@@ -40,17 +40,14 @@ class PreferencesRepository {
         jsonEncode(profile.toJson()),
       );
 
-  /// Emits whenever the store-profile preference changes ([SharedDatabase] polling).
-  Stream<void> watchStoreProfile() =>
-      SharedDatabase.watchPreference(Preference.storeProfile.key).map((_) {});
-
   Future<String?> _migrateLegacyStoreProfile() async {
     final legacy =
-        await SharedDatabase.getById(_legacyCollection, _legacyRecordId) ??
+        await SharedDatabase.get(_legacyCollection, _legacyRecordId) ??
         (await SharedDatabase.getAll(_legacyCollection, limit: 1)).firstOrNull;
     if (legacy == null) return null;
 
-    final json = jsonEncode(legacy.data);
+    final copy = Map<String, dynamic>.from(legacy)..remove('id');
+    final json = jsonEncode(copy);
     await set(Preference.storeProfile, json);
     return json;
   }

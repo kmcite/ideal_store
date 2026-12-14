@@ -1,8 +1,9 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 import 'empty_state.dart';
 
-class NotFoundPanel extends StatelessWidget {
+class NotFoundPanel extends SignalConsumer {
   const NotFoundPanel({
     required this.title,
     super.key,

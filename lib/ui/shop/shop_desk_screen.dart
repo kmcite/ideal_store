@@ -97,7 +97,7 @@ class _ShopDeskScreenState extends State<ShopDeskScreen> {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final pages = ShopDeskPage.values;
         final active = pages[cubit.deskPageClamped];
@@ -221,11 +221,13 @@ class _ShopDeskScreenState extends State<ShopDeskScreen> {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: cubit.openCounterSale,
-            icon: const Icon(Icons.point_of_sale),
-            label: const Text('Sell'),
-          ),
+          floatingActionButton: cubit.deskPageIndex.value == 0
+              ? FloatingActionButton.extended(
+                  onPressed: cubit.openCounterSale,
+                  icon: const Icon(Icons.point_of_sale),
+                  label: const Text('Sell'),
+                )
+              : null,
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         );
       },

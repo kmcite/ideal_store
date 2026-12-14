@@ -5,14 +5,13 @@ import 'package:ideal_store/utils/store_currency.dart';
 
 import '../../business/store_controller.dart';
 import '../../data/models.dart';
-import '../components/bulk_editor_dialog.dart';
 import '../components/not_found_panel.dart';
 import '../components/section_header.dart';
 import '../components/store_scaffold.dart';
 import '../components/store_snackbar.dart';
 import '../glass/glass_ui.dart';
 
-class BulkDetailScreen extends StatelessWidget {
+class BulkDetailScreen extends SignalConsumer {
   const BulkDetailScreen({required this.bulkId, super.key});
 
   final String bulkId;
@@ -20,7 +19,7 @@ class BulkDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final bulk = cubit.bulkById(bulkId);
 
@@ -43,7 +42,8 @@ class BulkDetailScreen extends StatelessWidget {
               IconButton(
                 tooltip: 'Edit bulk',
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () => showEditBulkDialog(context, cubit, bulk),
+                onPressed: () =>
+                    storeRouter().push(EditBulkRoute(bulkId: bulk.id)),
               ),
           ],
           body: ListView(
@@ -100,20 +100,22 @@ class BulkDetailScreen extends StatelessWidget {
               const SizedBox(height: 16),
               if (bulk.status == BulkStatus.ordered)
                 FilledButton.icon(
-                  onPressed: () => _receive(context, cubit, bulk),
+                  onPressed: () =>
+                      storeRouter().push(ReceiveBulkRoute(bulkId: bulk.id)),
                   icon: const Icon(Icons.inventory),
                   label: const Text('Mark received'),
                 ),
               if (bulk.status == BulkStatus.received)
                 FilledButton.icon(
-                  onPressed: () => cubit.listBulkToInventory(bulk.id, bulk.lines),
+                  onPressed: () => _listToInventory(context, cubit, bulk),
                   icon: const Icon(Icons.shelves),
                   label: const Text('List to inventory'),
                 ),
               if (canEdit) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: () => showEditBulkDialog(context, cubit, bulk),
+                  onPressed: () =>
+                      storeRouter().push(EditBulkRoute(bulkId: bulk.id)),
                   icon: const Icon(Icons.tune),
                   label: const Text('Edit shipment & lines'),
                 ),
@@ -137,57 +139,22 @@ class BulkDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _receive(
+  Future<void> _listToInventory(
     BuildContext context,
     StoreController cubit,
     BulkPurchase bulk,
   ) async {
-    final notes = TextEditingController();
-    final lines = bulk.lines
-        .map(
-          (l) => l.copyWith(actualCount: l.actualCount ?? l.expectedCount),
-        )
-        .toList();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Receive bulk'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'You can adjust received quantities in Edit before listing.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: notes,
-              decoration: const InputDecoration(
-                labelText: 'Surprise notes',
-                hintText: 'Optional receiving notes',
-              ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Receive'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await cubit.receiveBulk(bulk.id, lines, notes.text);
-      if (context.mounted) {
-        showStoreSnack(context, 'Marked as received');
-      }
+    final res = await cubit.listBulkToInventory(bulk.id, bulk.lines);
+    if (!context.mounted) return;
+    if (res.error != null) {
+      showStoreSnack(context, res.error!, isError: true);
+      storeRouter().push(EditBulkRoute(bulkId: bulk.id));
+      return;
     }
+    showStoreSnack(
+      context,
+      'Listed ${res.listedCount} product${res.listedCount == 1 ? "" : "s"} to inventory',
+    );
   }
 
   Future<void> _confirmDelete(
@@ -225,7 +192,7 @@ class BulkDetailScreen extends StatelessWidget {
   }
 }
 
-class _BulkSteps extends StatelessWidget {
+class _BulkSteps extends SignalConsumer {
   const _BulkSteps({required this.status});
 
   final BulkStatus status;

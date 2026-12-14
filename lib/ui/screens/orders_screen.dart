@@ -11,7 +11,7 @@ import '../glass/glass_ui.dart';
 import '../share/share_helpers.dart';
 import '../theme/app_theme.dart';
 
-class OrdersScreen extends StatelessWidget {
+class OrdersScreen extends SignalConsumer {
   const OrdersScreen({super.key});
 
   static final _when = DateFormat.MMMd().add_jm();
@@ -19,7 +19,7 @@ class OrdersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final orders = cubit.orders.value;
         final today = cubit.todaysOrders;

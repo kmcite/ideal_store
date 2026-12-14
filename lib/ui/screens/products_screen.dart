@@ -5,7 +5,6 @@ import 'package:ideal_store/utils/store_currency.dart';
 
 import '../../business/store_controller.dart';
 import '../../data/models.dart';
-import '../components/add_product_dialog.dart';
 import '../components/desk_list_toolbar.dart';
 import '../components/empty_state.dart';
 import '../components/frosted_search_field.dart';
@@ -13,117 +12,86 @@ import '../components/store_snackbar.dart';
 import '../glass/glass_ui.dart';
 import '../theme/app_theme.dart';
 
-class ProductsScreen extends StatefulWidget {
+class ProductsScreen extends SignalConsumer {
   const ProductsScreen({this.embeddedInDesk = false, super.key});
 
   final bool embeddedInDesk;
 
   @override
-  State<ProductsScreen> createState() => _ProductsScreenState();
-}
-
-class _ProductsScreenState extends State<ProductsScreen> {
-  late final TextEditingController _search;
-
-  @override
-  void initState() {
-    super.initState();
-    _search = TextEditingController(
-      text: storeController().productQuery.value,
-    );
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
-      builder: (context) {
-        final items = cubit.filteredProducts;
+    final items = cubit.filteredProducts;
 
-        return Column(
-          children: [
-            DeskListToolbar(
-              search: FrostedSearchField(
-                hint: 'Search inventory…',
-                controller: _search,
-                onChanged: cubit.setProductQuery,
-                onClear: () => setState(() {}),
-              ),
-              actions: [
-                IconButton.filledTonal(
-                  onPressed: () => showAddProductDialog(context, cubit),
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Add item',
-                ),
-                IconButton(
-                  onPressed: cubit.toggleProductGrid,
-                  icon: Icon(
-                    cubit.productGrid.value
-                        ? Icons.view_list
-                        : Icons.grid_view,
-                  ),
-                  tooltip:
-                      cubit.productGrid.value ? 'List view' : 'Grid view',
-                ),
-              ],
+    return Column(
+      children: [
+        DeskListToolbar(
+          search: FrostedSearchField(
+            hint: 'Search inventory…',
+            onChanged: cubit.setProductQuery,
+          ),
+          actions: [
+            IconButton.filledTonal(
+              onPressed: () => storeRouter().push(const AddProductRoute()),
+              icon: const Icon(Icons.add),
+              tooltip: 'Add item',
             ),
-            Expanded(
-              child: items.isEmpty
-                  ? EmptyState(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'No inventory',
-                      message: cubit.productQuery.value.isEmpty
-                          ? 'Add your first product or receive bulk stock.'
-                          : 'Nothing matches “${cubit.productQuery.value}”.',
-                      actionLabel: cubit.productQuery.value.isEmpty
-                          ? 'Add product'
-                          : null,
-                      onAction: cubit.productQuery.value.isEmpty
-                          ? () => showAddProductDialog(context, cubit)
-                          : null,
-                    )
-                  : cubit.productGrid.value
-                  ? GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(
-                        16,
-                        0,
-                        16,
-                        deskListBottomInset,
-                      ),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 10,
-                            crossAxisSpacing: 10,
-                            childAspectRatio: 0.92,
-                          ),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) =>
-                          _productCard(context, cubit, items[i]),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(
-                        16,
-                        0,
-                        16,
-                        deskListBottomInset,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _productTile(context, cubit, items[i]),
-                      ),
-                    ),
+            IconButton(
+              onPressed: cubit.toggleProductGrid,
+              icon: Icon(
+                cubit.productGrid.value ? Icons.view_list : Icons.grid_view,
+              ),
+              tooltip: cubit.productGrid.value ? 'List view' : 'Grid view',
             ),
           ],
-        );
-      },
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'No inventory',
+                  message: cubit.productQuery.value.isEmpty
+                      ? 'Add your first product or receive bulk stock.'
+                      : 'Nothing matches “${cubit.productQuery.value}”.',
+                  actionLabel: cubit.productQuery.value.isEmpty
+                      ? 'Add product'
+                      : null,
+                  onAction: cubit.productQuery.value.isEmpty
+                      ? () => storeRouter().push(const AddProductRoute())
+                      : null,
+                )
+              : cubit.productGrid.value
+              ? GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    deskListBottomInset,
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.92,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) =>
+                      _productCard(context, cubit, items[i]),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    deskListBottomInset,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _productTile(context, cubit, items[i]),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 
@@ -162,11 +130,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.flash_on_outlined),
-            onPressed: () {
-              final err = cubit.quickCashSale(p.id);
-              if (err != null && context.mounted) {
+            onPressed: () async {
+              final err = await cubit.quickCashSale(p.id);
+              if (!context.mounted) return;
+              if (err != null) {
                 showStoreSnack(context, err, isError: true);
-              } else if (context.mounted) {
+              } else {
                 showStoreSnack(context, 'Cash sale recorded');
               }
             },
@@ -176,5 +145,4 @@ class _ProductsScreenState extends State<ProductsScreen> {
       ),
     );
   }
-
 }

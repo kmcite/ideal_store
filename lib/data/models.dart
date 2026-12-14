@@ -65,6 +65,7 @@ class Product {
     this.unitCost,
     this.stock = 50,
     this.image = '',
+    this.appliedBulkLines = const [],
   });
 
   final String id;
@@ -77,6 +78,7 @@ class Product {
   final double? unitCost;
   final int stock;
   final String image;
+  final List<String> appliedBulkLines;
 
   Map<String, dynamic> toJson() => {
     if (sku.isNotEmpty) 'sku': sku,
@@ -88,6 +90,7 @@ class Product {
     if (unitCost != null) 'unitCost': unitCost,
     'stock': stock,
     'image': image,
+    if (appliedBulkLines.isNotEmpty) 'appliedBulkLines': appliedBulkLines,
   };
 
   factory Product.fromRecord(String id, Map<String, dynamic> obj) {
@@ -102,6 +105,9 @@ class Product {
       unitCost: (obj['unitCost'] as num?)?.toDouble(),
       stock: (obj['stock'] as num?)?.toInt() ?? 50,
       image: obj['image']?.toString() ?? '',
+      appliedBulkLines:
+          (obj['appliedBulkLines'] as List?)?.whereType<String>().toList() ??
+          const [],
     );
   }
 
@@ -116,6 +122,7 @@ class Product {
     double? unitCost,
     int? stock,
     String? image,
+    List<String>? appliedBulkLines,
   }) {
     return Product(
       id: id ?? this.id,
@@ -128,6 +135,7 @@ class Product {
       unitCost: unitCost ?? this.unitCost,
       stock: stock ?? this.stock,
       image: image ?? this.image,
+      appliedBulkLines: appliedBulkLines ?? this.appliedBulkLines,
     );
   }
 }

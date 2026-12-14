@@ -7,12 +7,11 @@ import '../../business/store_controller.dart';
 import '../../data/models.dart';
 import '../components/desk_list_toolbar.dart';
 import '../components/empty_state.dart';
-import '../components/bulk_editor_dialog.dart';
 import '../components/store_snackbar.dart';
 import '../glass/glass_ui.dart';
 import '../theme/app_theme.dart';
 
-class BulksScreen extends StatelessWidget {
+class BulksScreen extends SignalConsumer {
   const BulksScreen({super.key});
 
   Color _statusColor(BuildContext context, BulkStatus status) {
@@ -27,7 +26,7 @@ class BulksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final bulks = cubit.bulks.value;
 
@@ -36,7 +35,7 @@ class BulksScreen extends StatelessWidget {
             DeskListToolbar(
               actions: [
                 FilledButton.icon(
-                  onPressed: () => showPlaceBulkDialog(context, cubit),
+                  onPressed: () => storeRouter().push(const PlaceBulkRoute()),
                   icon: const Icon(Icons.add),
                   label: const Text('New bulk order'),
                 ),
@@ -49,7 +48,7 @@ class BulksScreen extends StatelessWidget {
                       title: 'No bulk shipments',
                       message: 'Track wholesale orders from supplier to shelf.',
                       actionLabel: 'Place order',
-                      onAction: () => showPlaceBulkDialog(context, cubit),
+                      onAction: () => storeRouter().push(const PlaceBulkRoute()),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(

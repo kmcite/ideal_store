@@ -7,7 +7,7 @@ import '../brand/brand.dart';
 import '../glass/glass_ui.dart';
 import '../shop/shop_desk_page.dart';
 
-class IdealStoreDrawer extends StatelessWidget {
+class IdealStoreDrawer extends SignalConsumer {
   const IdealStoreDrawer({
     required this.activeDeskPage,
     required this.onSelectDeskPage,
@@ -20,7 +20,7 @@ class IdealStoreDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = storeController();
-    return SignalBuilder(
+    return SignalConsumer.builder(
       builder: (context) {
         final profile = cubit.storeProfile.value;
         final scheme = Theme.of(context).colorScheme;

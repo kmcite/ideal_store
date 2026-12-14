@@ -1,8 +1,9 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 import '../shop/shop_desk_page.dart';
 
-class DeskTabStrip extends StatelessWidget {
+class DeskTabStrip extends SignalConsumer {
   const DeskTabStrip({
     required this.selectedIndex,
     required this.onSelected,

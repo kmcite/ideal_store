@@ -1,3 +1,4 @@
+import 'package:ideal_store/utils/core.dart';
 import 'package:ideal_store/ui/ideal_ui.dart';
 
 /// Shared brand palette — matches [idealStoreLightTheme] / desk gradient.
@@ -11,7 +12,7 @@ abstract final class BrandColors {
 }
 
 /// Launcher / splash artwork (`assets/brand/`).
-class BrandMark extends StatelessWidget {
+class BrandMark extends SignalConsumer {
   const BrandMark({
     super.key,
     this.size = 48,

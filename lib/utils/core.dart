@@ -14,13 +14,13 @@ int _untrackedDepth = 0;
 Consumer? get activeConsumer =>
     _untrackedDepth > 0 ? null : globalConsumers.lastOrNull;
 
-/// Runs [fn] with dependency tracking disabled.
+/// Runs [untracked] with dependency tracking disabled.
 ///
 /// Reads inside this scope do **not** register a dependency.
-T untracked<T>(T Function() fn) {
+T untracked<T>(T Function() untracked) {
   _untrackedDepth++;
   try {
-    return fn();
+    return untracked();
   } finally {
     _untrackedDepth--;
   }
@@ -39,13 +39,13 @@ class Consumer {
   Consumer(this._onNotify);
 
   final void Function() _onNotify;
-  final Set<Notifier> publishers = {};
+  final Set<Notifier> notifiers = {};
   bool _disposed = false;
 
   /// Runs [track] while recording every [Notifier.link] as a dependency
   /// of this consumer.
   T track<T>(T Function() track) {
-    _clearPublishers();
+    _clearNotifiers();
     globalConsumers.add(this);
     try {
       return track();
@@ -62,14 +62,14 @@ class Consumer {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _clearPublishers();
+    _clearNotifiers();
   }
 
-  void _clearPublishers() {
-    for (final p in publishers) {
+  void _clearNotifiers() {
+    for (final p in notifiers) {
       p.consumers.remove(this);
     }
-    publishers.clear();
+    notifiers.clear();
   }
 }
 
@@ -88,7 +88,7 @@ class Notifier {
     final consumer = activeConsumer;
     if (consumer != null && !consumer._disposed) {
       consumers.add(consumer);
-      consumer.publishers.add(this);
+      consumer.notifiers.add(this);
     }
     return value;
   }
@@ -96,8 +96,8 @@ class Notifier {
   void notify() {
     if (_disposed) return;
     // Snapshot to allow mutation during iteration.
-    for (final c in consumers.toList(growable: false)) {
-      c.onNotify();
+    for (final consumer in consumers.toList(growable: false)) {
+      consumer.onNotify();
     }
   }
 
@@ -157,7 +157,7 @@ class Computed<T> extends Notifier {
   Computed(this._compute);
 
   final T Function() _compute;
-  late final Consumer _consumer = Consumer(_markDirty);
+  late final Consumer _consumer = Consumer(_onNotify);
 
   T? _value;
   bool _hasValue = false;
@@ -181,7 +181,7 @@ class Computed<T> extends Notifier {
     return link(_value as T);
   }
 
-  void _markDirty() {
+  void _onNotify() {
     if (!_dirty) {
       _dirty = true;
       notify();
@@ -226,7 +226,13 @@ class Effect {
 class SignalElement extends StatelessElement {
   SignalElement(super.widget);
 
-  late final Consumer _consumer = Consumer(markNeedsBuild);
+  late final _consumer = Consumer(_onNotify);
+
+  void _onNotify() {
+    if (mounted && !dirty) {
+      markNeedsBuild();
+    }
+  }
 
   @override
   Widget build() => _consumer.track(super.build);
@@ -250,15 +256,17 @@ final effect = Effect.new;
 abstract class SignalConsumer extends StatelessWidget {
   const SignalConsumer({super.key});
 
+  const factory SignalConsumer.builder({
+    required Widget Function(BuildContext context) builder,
+    Key? key,
+  }) = _SignalBuilder;
+
   @override
   StatelessElement createElement() => SignalElement(this);
 }
 
-/// Inline reactive subtree — rebuilds [builder] whenever any [Notifier]
-/// read inside it changes. For reusable reactive widgets, extend
-/// [SignalConsumer] instead.
-class SignalBuilder extends SignalConsumer {
-  const SignalBuilder({required this.builder, super.key});
+class _SignalBuilder extends SignalConsumer {
+  const _SignalBuilder({required this.builder, super.key});
 
   final Widget Function(BuildContext context) builder;
 
